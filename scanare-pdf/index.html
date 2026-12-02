@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scanare PDF</title>
+<meta name="description" content="Fotografiezi o factură sau un bon, aplicația îl îndreaptă și îl salvează ca PDF.">
+<meta name="theme-color" content="#B8234F">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{--bg:#f6f4f2;--card:#fff;--ink:#1d1b1a;--muted:#6f6a66;--line:#e5e0dc;--acc:#B8234F;--accb:#f8e7ec}
+@media (prefers-color-scheme:dark){:root{--bg:#161413;--card:#211e1c;--ink:#f1ece8;--muted:#a39c96;--line:#36312e;--accb:#3a1c25}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:760px;margin:0 auto;padding:16px 16px calc(110px + env(safe-area-inset-bottom))}
+h1{font-size:22px;margin:4px 0 2px}h1 span{color:var(--acc)}
+.sub{color:var(--muted);font-size:13px;margin-bottom:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:12px 16px;border-radius:12px;font:inherit;font-weight:650;cursor:pointer;min-height:46px}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.btn input{display:none}
+.btn svg{width:20px;height:20px;flex:none}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big .btn{flex-direction:column;padding:18px 10px;font-size:15px}
+.big .btn svg{width:30px;height:30px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:14px}
+.empty{color:var(--muted);text-align:center;padding:26px 10px;font-size:14px}
+#pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
+.pg{position:relative;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px;display:flex;flex-direction:column;align-items:center}
+.pg img{width:100%;aspect-ratio:210/297;object-fit:contain;background:#fff;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.18);cursor:pointer}
+.pg .n{font-size:12px;color:var(--muted);margin-top:6px}
+.pg .acts{display:flex;gap:4px;margin-top:4px}
+.ib{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.ib svg{width:18px;height:18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+label.f{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:4px;flex:1;min-width:150px}
+input[type=text],select{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:5}
+.bar .btn{width:100%;max-width:728px;font-size:16px}
+.hidden{display:none!important}
+#status{font-size:13px;color:var(--muted);margin-top:10px;min-height:18px}
+
+/* editor */
+#editor{position:fixed;inset:0;background:#111;color:#fff;z-index:20;display:flex;flex-direction:column}
+#edTop{display:flex;align-items:center;gap:8px;padding:10px 12px calc(10px);padding-top:calc(10px + env(safe-area-inset-top));background:#1b1b1b}
+#edTop .t{flex:1;font-weight:650}
+#edTop .hint{font-size:12px;color:#aaa;font-weight:400}
+#stage{flex:1;position:relative;overflow:hidden;touch-action:none}
+#stage canvas{position:absolute;left:0;top:0}
+#edBot{background:#1b1b1b;padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+#edBot .row{justify-content:space-between;align-items:center}
+.seg{display:flex;background:#2a2a2a;border-radius:10px;padding:3px;gap:2px;overflow-x:auto;flex:1}
+.seg button{flex:1;border:0;background:transparent;color:#ddd;padding:9px 8px;border-radius:8px;font:inherit;font-size:13px;white-space:nowrap;cursor:pointer}
+.seg button.on{background:#fff;color:#111;font-weight:650}
+.dk{background:#2a2a2a;border-color:#2a2a2a;color:#fff}
+.dk.ib{width:44px;height:44px}
+#busy{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:650}
+#busy::before{content:"";width:22px;height:22px;border:3px solid #fff;border-right-color:transparent;border-radius:50%;margin-right:12px;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#preview{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:25;display:flex;align-items:center;justify-content:center;padding:20px}
+#preview img{max-width:100%;max-height:100%;background:#fff;box-shadow:0 4px 30px rgba(0,0,0,.5)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Scanare <span>PDF</span></h1>
+  <div class="sub">Fotografiezi factura sau bonul, aplicația găsește marginile, îl îndreaptă, îl face alb ca o copie scanată și îl pune centrat pe pagină A4.</div>
+
+  <div class="big">
+    <label class="btn primary">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      Fă o poză
+      <input id="inCam" type="file" accept="image/*" capture="environment">
+    </label>
+    <label class="btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>
+      Din galerie
+      <input id="inGal" type="file" accept="image/*" multiple>
+    </label>
+  </div>
+
+  <div class="card">
+    <div id="empty" class="empty">Nicio pagină încă. Fă o poză la factură — pe un fundal mai închis decât hârtia se găsesc marginile cel mai bine.</div>
+    <div id="pages"></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <label class="f">Nume fișier
+        <input id="fname" type="text" autocomplete="off">
+      </label>
+      <label class="f">Pagină
+        <select id="psize">
+          <option value="a4">A4, document centrat</option>
+          <option value="fit">Exact cât documentul</option>
+        </select>
+      </label>
+    </div>
+    <div id="status"></div>
+  </div>
+</div>
+
+<div class="bar"><button id="save" class="btn primary" disabled>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M12 12v6m-3-3 3 3 3-3"/></svg>
+  Salvează PDF</button></div>
+
+<div id="editor" class="hidden">
+  <div id="edTop">
+    <button id="edCancel" class="ib dk" title="Renunță"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <div class="t">Potrivește colțurile<div class="hint">Trage de cele 4 puncte până ajung pe colțurile hârtiei</div></div>
+  </div>
+  <div id="stage"><canvas id="cv"></canvas></div>
+  <div id="edBot">
+    <div class="seg" id="filters">
+      <button data-f="doc" class="on">Scanat</button>
+      <button data-f="color">Color</button>
+      <button data-f="bw">Alb-negru</button>
+      <button data-f="orig">Original</button>
+    </div>
+    <div class="row">
+      <div style="display:flex;gap:8px">
+        <button id="edAuto" class="ib dk" title="Detectează din nou"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/><path d="m12 8 1.2 2.8L16 12l-2.8 1.2L12 16l-1.2-2.8L8 12l2.8-1.2z"/></svg></button>
+        <button id="edFull" class="ib dk" title="Toată poza"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="1"/></svg></button>
+        <button id="edRot" class="ib dk" title="Rotește 90°"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+      </div>
+      <button id="edOk" class="btn primary" style="min-width:130px">Gata</button>
+    </div>
+  </div>
+</div>
+
+<div id="preview" class="hidden"><img alt="Previzualizare"></div>
+<div id="busy" class="hidden">Se prelucrează…</div>
+
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
