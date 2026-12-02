@@ -515,7 +515,23 @@ function buildPdf() {
 }
 
 $("#save").onclick = () => busy(async () => {
-  const blob = buildPdf(), name = fileName(), file = new File([blob], name, { type: "application/pdf" });
+  const blob = buildPdf(), name = fileName();
+  if (window.Android && Android.savePdf) { // în aplicația Android (APK)
+    const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(",")[1]); fr.readAsDataURL(blob); });
+    const res = Android.savePdf(b64, name);
+    const st = $("#status");
+    if (res === "ok" || res === "share") {
+      st.innerHTML = "";
+      st.append(res === "ok" ? `${name} salvat în Descărcări › Scanare PDF (${kb(blob)}). ` : `${name} gata (${kb(blob)}). `);
+      const b = document.createElement("button");
+      b.className = "btn"; b.style.marginTop = "8px"; b.textContent = "Trimite (WhatsApp, e-mail…)";
+      b.onclick = () => Android.sharePdf();
+      st.append(document.createElement("br"), b);
+      if (res === "share") Android.sharePdf();
+    } else status(res);
+    return;
+  }
+  const file = new File([blob], name, { type: "application/pdf" });
   const mobile = matchMedia("(pointer:coarse)").matches;
   if (mobile && navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: name }); status(`${name} – gata (${kb(blob)}).`); return; }
@@ -545,6 +561,13 @@ async function busy(fn) {
 $("#fname").placeholder = defaultName();
 render();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+// butonul „înapoi” din Android: închide întâi previzualizarea / editorul
+window.__back = () => {
+  if (!$("#preview").classList.contains("hidden")) { $("#preview").classList.add("hidden"); return true; }
+  if (ed) { closeEditor(); queue.length = 0; return true; }
+  return false;
+};
 
 // pentru teste
 window.__scan = { detectQuad, warp, applyFilter, pages };
