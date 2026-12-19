@@ -20,7 +20,7 @@
       "hervorheben": true,
       "sichtbar": true,
       "bestelltage": [],
-      "bestellbar": false
+      "bestellbar": true
     },
     {
       "ort": "Feldkirch",
